@@ -1,0 +1,50 @@
+name: Build Rumo a Fama (ISO PPSSPP)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Criar Makefile
+        run: |
+          cat > Makefile <<'EOF'
+          TARGET = RumoAFama
+          OBJS = main.o
+          CFLAGS = -O2 -G0 -Wall
+          CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
+          ASFLAGS = $(CFLAGS)
+          LIBS = -lpspgum -lpspgu -lpspdebug -lpspdisplay -lpspge -lpspctrl -lm
+          EXTRA_TARGETS = EBOOT.PBP
+          PSP_EBOOT_TITLE = Rumo a Fama
+          PSPSDK = $(shell psp-config --pspsdk-path)
+          include $(PSPSDK)/lib/build.mak
+          EOF
+
+      - name: Compilar com PSPDEV
+        run: |
+          docker run --rm -v "$PWD":/src -w /src pspdev/pspdev:latest make
+          sudo chown -R "$USER":"$USER" .
+
+      - name: Montar ISO
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y genisoimage
+          mkdir -p iso/PSP_GAME/SYSDIR
+          cp RumoAFama.elf iso/PSP_GAME/SYSDIR/EBOOT.BIN
+          cp RumoAFama.elf iso/PSP_GAME/SYSDIR/BOOT.BIN
+          cp PARAM.SFO iso/PSP_GAME/PARAM.SFO
+          genisoimage -iso-level 4 -V RUMOAFAMA -o RumoAFama.iso iso
+
+      - name: Enviar arquivos
+        uses: actions/upload-artifact@v4
+        with:
+          name: RumoAFama
+          path: |
+            RumoAFama.iso
+            EBOOT.PBP
